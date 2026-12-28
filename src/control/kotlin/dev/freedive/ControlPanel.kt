@@ -156,6 +156,7 @@ internal class ControlPanel(
     private var followUpWindow: SelectionSource? = null
     private var voiceGeneration = 0L
     private var editing = false
+    internal fun isEditing() = editing
     private var removeBack: (() -> Unit)? = null
     var inspection: ControlScreen? = null
         private set
