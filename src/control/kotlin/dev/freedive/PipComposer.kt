@@ -24,7 +24,7 @@ internal fun View.handleOverlayBack(close: () -> Unit): (() -> Unit)? {
     return { dispatcher.unregisterOnBackInvokedCallback(callback) }
 }
 
-// Keep the app in focus until a person actually starts writing.
+// Keep the app in focus until a person actually starts writing in Ask Pip.
 internal class PipComposer(
     private val service: ControlService,
     private val manager: WindowManager,
