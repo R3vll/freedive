@@ -81,6 +81,8 @@ class ControlService : AccessibilityService() {
     internal val workDisplay get() = background?.let { it.displayId ?: Display.INVALID_DISPLAY } ?: Display.DEFAULT_DISPLAY
 
     internal fun refreshAppearance() {
+        // Never tear down Ask Pip while the person is writing in it.
+        if (typing || panel?.isEditing() == true) return
         if (showing && agent == null && panel == null) {
             hide()
             showHandle()
@@ -855,6 +857,24 @@ class ControlService : AccessibilityService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (!showing) return
+        // Tapping Ask Pip over an editor app (Obsidian and other note apps) switches
+        // the keyboard from the app to the overlay. That resize must not dismiss the
+        // bar the person just tapped: keep the draft, reposition, and refocus.
+        if (typing || panel?.isEditing() == true) {
+            area = safeArea()
+            overlayConfig.setTo(newConfig)
+            try {
+                handle?.let { manager.updateViewLayout(it, handlePosition()) }
+                if (typing) {
+                    positionInput(null)
+                    composer?.edit()
+                }
+                panel?.place()
+            } catch (_: RuntimeException) {
+                // Keep the existing windows rather than hiding Ask Pip mid-write.
+            }
+            return
+        }
         val launch = agent?.launchStrip
         if (LiveCallService.active || launch != null || background != null) {
             val bounds = safeArea()

@@ -80,18 +80,7 @@ internal class PipComposer(
         root.setOnApplyWindowInsetsListener { _, insets ->
             if (editing) {
                 // The window reports visibility first. Its local insets only describe overlap.
-                val ime = WindowInsets.Type.ime()
-                val bottom = if (!insets.isVisible(ime)) service.area.bottom else {
-                    val metrics = manager.currentWindowMetrics
-                    val keyboard = metrics.windowInsets.getInsets(ime).bottom
-                    val margin = (8 * service.resources.displayMetrics.density).toInt()
-                    (metrics.bounds.bottom - keyboard - margin)
-                        .coerceIn(service.area.top + requested.height(), service.area.bottom)
-                }
-                if (bottom != bottomLimit) {
-                    bottomLimit = bottom
-                    layout()
-                }
+                if (applyKeyboardLimit(insets.isVisible(WindowInsets.Type.ime()))) layout()
             }
             insets
         }
@@ -108,6 +97,21 @@ internal class PipComposer(
     }
 
     val bounds get() = Rect(params.x, params.y, params.x + params.width, params.y + params.height)
+
+    // Returns true when the limit moved. Also used when editing starts over an app
+    // whose keyboard is already open, where no fresh inset dispatch may arrive.
+    private fun applyKeyboardLimit(keyboardVisible: Boolean): Boolean {
+        val bottom = if (!keyboardVisible) service.area.bottom else {
+            val metrics = manager.currentWindowMetrics
+            val keyboard = metrics.windowInsets.getInsets(WindowInsets.Type.ime()).bottom
+            val margin = (8 * service.resources.displayMetrics.density).toInt()
+            (metrics.bounds.bottom - keyboard - margin)
+                .coerceIn(service.area.top + requested.height(), service.area.bottom)
+        }
+        if (bottom == bottomLimit) return false
+        bottomLimit = bottom
+        return true
+    }
 
     fun place(box: Rect, compact: Boolean) {
         requested.set(box)
@@ -128,6 +132,7 @@ internal class PipComposer(
             box.bottom = box.top + root.measuredHeight
         }
         if (box.bottom > bottomLimit) box.offset(0, bottomLimit - box.bottom)
+        if (box.top < service.area.top) box.offset(0, service.area.top - box.top)
         if (root.parent != null && box == bounds) return
         params.width = box.width()
         params.height = box.height()
@@ -147,6 +152,9 @@ internal class PipComposer(
             params.flags = params.flags and LayoutParams.FLAG_NOT_FOCUSABLE.inv()
             manager.updateViewLayout(root, params)
             removeBack = root.handleOverlayBack(::back)
+            // A note app may already have its keyboard open; stay above it at once.
+            if (applyKeyboardLimit(manager.currentWindowMetrics.windowInsets
+                    .isVisible(WindowInsets.Type.ime()))) layout()
         }
         input.isCursorVisible = true
         input.requestFocus()

@@ -130,6 +130,19 @@ class ChatJourneyTest : SessionFixture(classic = false) {
         main { assertEquals(0, ModelSession.current?.requests) }
     }
 
+    @Test fun tappingAskPipOverAnEditorKeepsItVisible() = device.withTypedEditor(service) { editor ->
+        editor.click()
+        device.waitForIdle()
+        service.awaitKeyboard(true)
+        main { check(service.showHandle()) }
+        visible("pip_redirect_input").click()
+        service.awaitKeyboard(true)
+        shows(view("pip_redirect_input").focused(true))
+        visible("pip_redirect_input").text = "Hello Pip"
+        shows(view("pip_redirect_input").text("Hello Pip"))
+        assertEquals("cat", editor.text)
+    }
+
     @Test fun movingPipNearTheBottomKeepsTheDraftAboveTheKeyboard() {
         assumeTrue(device.executeShellCommand("settings get secure show_ime_with_hard_keyboard").trim() == "1")
         main { check(service.showHandle()) }
